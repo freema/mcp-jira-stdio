@@ -1,10 +1,9 @@
 name: CI
 
+# Manual runs only. Tests, lint and build are run locally before a release, and the
+# publish workflow runs the same checks itself.
 on:
-  push:
-    branches: [main, master, develop]
-  pull_request:
-    branches: [main, master]
+  workflow_dispatch:
 
 # The CI jobs only read the repository; the token gets no write access.
 permissions:
