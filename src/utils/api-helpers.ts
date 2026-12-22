@@ -1,6 +1,7 @@
 import { AxiosRequestConfig } from 'axios';
 import FormData from 'form-data';
 import { makeJiraRequest, makeMultipartRequest } from './jira-auth.js';
+import { JIRA_CONFIG } from '../config/constants.js';
 import { assertSafeUrl, createSafeAgents, MAX_REDIRECTS } from './url-guard.js';
 import {
   JiraProject,
@@ -28,6 +29,17 @@ import mdToAdf from 'md-to-adf';
  * otherwise address a different endpoint; encoding leaves "." and ".." as
  * they are and the URL parser resolves them, so those are rejected.
  */
+// Paged list endpoints: page size, and a cap so a wrong `total` cannot loop forever.
+const PAGE_SIZE = 50;
+const MAX_PAGES = 20;
+
+// Retry settings for a POST that only reads (see makeJiraRequest).
+const READ_RETRY = {
+  maxRetries: JIRA_CONFIG.MAX_RETRIES,
+  retryDelay: JIRA_CONFIG.RETRY_DELAY,
+  readOnly: true,
+};
+
 export function pathSegment(value: string): string {
   if (typeof value !== 'string' || value === '' || value === '.' || value === '..') {
     throw new Error(`Invalid identifier: ${JSON.stringify(value)}`);
@@ -274,6 +286,16 @@ export async function getIssue(
   return await makeJiraRequest<JiraIssue>(config);
 }
 
+// The fields the search result list shows.
+export const DEFAULT_SEARCH_FIELDS = [
+  'summary',
+  'status',
+  'assignee',
+  'priority',
+  'issuetype',
+  'updated',
+];
+
 export async function searchIssues(options: {
   jql: string;
   nextPageToken?: string;
@@ -295,9 +317,9 @@ export async function searchIssues(options: {
     data.nextPageToken = nextPageToken;
   }
 
-  if (options.fields) {
-    data.fields = options.fields;
-  }
+  // Without `fields` the enhanced search returns issue ids only.
+  data.fields =
+    options.fields && options.fields.length > 0 ? options.fields : DEFAULT_SEARCH_FIELDS;
 
   if (options.expand && options.expand.length > 0) {
     // Jira API expects expand as comma-separated string for POST /search/jql
@@ -310,7 +332,8 @@ export async function searchIssues(options: {
     data,
   };
 
-  return await makeJiraRequest<JiraSearchResult>(config);
+  // A search changes nothing in Jira, so it is retried like a GET.
+  return await makeJiraRequest<JiraSearchResult>(config, { ...READ_RETRY });
 }
 
 export async function createIssue(
@@ -472,18 +495,32 @@ export async function getMyIssues(
 }
 
 export async function getIssueTypes(projectKey?: string): Promise<JiraIssueType[]> {
-  let url = '/issuetype';
-
-  if (projectKey) {
-    url = `/project/${pathSegment(projectKey)}/issuetype`;
+  if (!projectKey) {
+    return await makeJiraRequest<JiraIssueType[]>({ method: 'GET', url: '/issuetype' });
   }
 
-  const config: AxiosRequestConfig = {
-    method: 'GET',
-    url,
-  };
+  // The issue types that can be created in the project, page by page.
+  const url = `/issue/createmeta/${pathSegment(projectKey)}/issuetypes`;
+  const issueTypes: JiraIssueType[] = [];
 
-  return await makeJiraRequest<JiraIssueType[]>(config);
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const response = await makeJiraRequest<{
+      issueTypes?: JiraIssueType[];
+      createMetaIssueType?: JiraIssueType[];
+      total?: number;
+    }>({
+      method: 'GET',
+      url,
+      params: { startAt: issueTypes.length, maxResults: PAGE_SIZE },
+    });
+
+    const batch = response.issueTypes ?? response.createMetaIssueType ?? [];
+    issueTypes.push(...batch);
+
+    if (batch.length === 0 || issueTypes.length >= (response.total ?? 0)) break;
+  }
+
+  return issueTypes;
 }
 
 export async function getUsers(
@@ -527,12 +564,22 @@ export async function getUsers(
 }
 
 export async function getPriorities(): Promise<JiraPriority[]> {
-  const config: AxiosRequestConfig = {
-    method: 'GET',
-    url: '/priority',
-  };
+  const priorities: JiraPriority[] = [];
 
-  return await makeJiraRequest<JiraPriority[]>(config);
+  for (let page = 0; page < MAX_PAGES; page++) {
+    const response = await makeJiraRequest<{ values?: JiraPriority[]; isLast?: boolean }>({
+      method: 'GET',
+      url: '/priority/search',
+      params: { startAt: priorities.length, maxResults: PAGE_SIZE },
+    });
+
+    const batch = Array.isArray(response.values) ? response.values : [];
+    priorities.push(...batch);
+
+    if (batch.length === 0 || response.isLast !== false) break;
+  }
+
+  return priorities;
 }
 
 export async function getStatuses(

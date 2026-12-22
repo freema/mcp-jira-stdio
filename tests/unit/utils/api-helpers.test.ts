@@ -199,14 +199,18 @@ describe('api-helpers', () => {
 
       const result = await searchIssues({ jql: 'project = TEST' });
 
-      expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
-        method: 'POST',
-        url: '/search/jql',
-        data: {
-          jql: 'project = TEST',
-          maxResults: 50,
+      expect(mockedMakeJiraRequest).toHaveBeenCalledWith(
+        {
+          method: 'POST',
+          url: '/search/jql',
+          data: {
+            jql: 'project = TEST',
+            maxResults: 50,
+            fields: ['summary', 'status', 'assignee', 'priority', 'issuetype', 'updated'],
+          },
         },
-      });
+        expect.objectContaining({ readOnly: true })
+      );
       expect(result).toEqual(mockJiraSearchResult);
     });
 
@@ -219,15 +223,19 @@ describe('api-helpers', () => {
         maxResults: 10,
       });
 
-      expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
-        method: 'POST',
-        url: '/search/jql',
-        data: {
-          jql: 'project = TEST',
-          nextPageToken: 'token-abc-123',
-          maxResults: 10,
+      expect(mockedMakeJiraRequest).toHaveBeenCalledWith(
+        {
+          method: 'POST',
+          url: '/search/jql',
+          data: {
+            jql: 'project = TEST',
+            nextPageToken: 'token-abc-123',
+            maxResults: 10,
+            fields: ['summary', 'status', 'assignee', 'priority', 'issuetype', 'updated'],
+          },
         },
-      });
+        expect.objectContaining({ readOnly: true })
+      );
     });
 
     it('should search issues with fields and expand', async () => {
@@ -239,31 +247,38 @@ describe('api-helpers', () => {
         expand: ['changelog'],
       });
 
-      expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
-        method: 'POST',
-        url: '/search/jql',
-        data: {
-          jql: 'project = TEST',
-          maxResults: 50,
-          fields: ['summary', 'status'],
-          expand: 'changelog',
+      expect(mockedMakeJiraRequest).toHaveBeenCalledWith(
+        {
+          method: 'POST',
+          url: '/search/jql',
+          data: {
+            jql: 'project = TEST',
+            maxResults: 50,
+            fields: ['summary', 'status'],
+            expand: 'changelog',
+          },
         },
-      });
+        expect.objectContaining({ readOnly: true })
+      );
     });
 
-    it('should sanitize dangerous JQL characters', async () => {
+    it('should send JQL quotes and operators unchanged', async () => {
       mockedMakeJiraRequest.mockResolvedValue(mockJiraSearchResult);
 
-      await searchIssues({ jql: 'summary ~ "test<script>"' });
+      await searchIssues({ jql: '  status = "In Progress" AND created >= -7d  ' });
 
-      expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
-        method: 'POST',
-        url: '/search/jql',
-        data: {
-          jql: 'summary ~ testscript',
-          maxResults: 50,
+      expect(mockedMakeJiraRequest).toHaveBeenCalledWith(
+        {
+          method: 'POST',
+          url: '/search/jql',
+          data: {
+            jql: 'status = "In Progress" AND created >= -7d',
+            maxResults: 50,
+            fields: ['summary', 'status', 'assignee', 'priority', 'issuetype', 'updated'],
+          },
         },
-      });
+        expect.objectContaining({ readOnly: true })
+      );
     });
   });
 
@@ -504,14 +519,18 @@ describe('api-helpers', () => {
 
       const result = await getMyIssues();
 
-      expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
-        method: 'POST',
-        url: '/search/jql',
-        data: {
-          jql: 'assignee = currentUser() ORDER BY updated DESC',
-          maxResults: 50,
+      expect(mockedMakeJiraRequest).toHaveBeenCalledWith(
+        {
+          method: 'POST',
+          url: '/search/jql',
+          data: {
+            jql: 'assignee = currentUser() ORDER BY updated DESC',
+            maxResults: 50,
+            fields: ['summary', 'status', 'assignee', 'priority', 'issuetype', 'updated'],
+          },
         },
-      });
+        expect.objectContaining({ readOnly: true })
+      );
       expect(result).toEqual(mockJiraSearchResult);
     });
 
@@ -525,17 +544,20 @@ describe('api-helpers', () => {
         expand: ['comments'],
       });
 
-      expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
-        method: 'POST',
-        url: '/search/jql',
-        data: {
-          jql: 'assignee = currentUser() ORDER BY updated DESC',
-          nextPageToken: 'token-def-456',
-          maxResults: 25,
-          fields: ['summary'],
-          expand: 'comments',
+      expect(mockedMakeJiraRequest).toHaveBeenCalledWith(
+        {
+          method: 'POST',
+          url: '/search/jql',
+          data: {
+            jql: 'assignee = currentUser() ORDER BY updated DESC',
+            nextPageToken: 'token-def-456',
+            maxResults: 25,
+            fields: ['summary'],
+            expand: 'comments',
+          },
         },
-      });
+        expect.objectContaining({ readOnly: true })
+      );
     });
   });
 
@@ -555,13 +577,14 @@ describe('api-helpers', () => {
 
     it('should fetch project-specific issue types', async () => {
       const issueTypes = [mockJiraIssueType];
-      mockedMakeJiraRequest.mockResolvedValue(issueTypes);
+      mockedMakeJiraRequest.mockResolvedValue({ startAt: 0, maxResults: 50, total: 1, issueTypes });
 
       const result = await getIssueTypes('TEST');
 
       expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
         method: 'GET',
-        url: '/project/TEST/issuetype',
+        url: '/issue/createmeta/TEST/issuetypes',
+        params: { startAt: 0, maxResults: 50 },
       });
       expect(result).toEqual(issueTypes);
     });
@@ -624,13 +647,14 @@ describe('api-helpers', () => {
   describe('getPriorities', () => {
     it('should fetch priorities', async () => {
       const priorities = [mockJiraPriority];
-      mockedMakeJiraRequest.mockResolvedValue(priorities);
+      mockedMakeJiraRequest.mockResolvedValue({ values: priorities, isLast: true });
 
       const result = await getPriorities();
 
       expect(mockedMakeJiraRequest).toHaveBeenCalledWith({
         method: 'GET',
-        url: '/priority',
+        url: '/priority/search',
+        params: { startAt: 0, maxResults: 50 },
       });
       expect(result).toEqual(priorities);
     });
@@ -758,7 +782,10 @@ describe('api-helpers', () => {
     it('should create subtask with required fields', async () => {
       mockedMakeJiraRequest
         .mockResolvedValueOnce(mockJiraIssue) // getIssue for parent
-        .mockResolvedValueOnce([mockJiraIssueType, mockJiraSubtaskIssueType]) // getIssueTypes
+        .mockResolvedValueOnce({
+          total: 2,
+          issueTypes: [mockJiraIssueType, mockJiraSubtaskIssueType],
+        }) // getIssueTypes
         .mockResolvedValueOnce(mockJiraCreateIssueResponse) // createIssue
         .mockResolvedValueOnce(mockJiraIssue); // getIssue for created subtask
 
@@ -775,7 +802,8 @@ describe('api-helpers', () => {
       });
       expect(mockedMakeJiraRequest).toHaveBeenNthCalledWith(2, {
         method: 'GET',
-        url: '/project/TEST/issuetype',
+        url: '/issue/createmeta/TEST/issuetypes',
+        params: { startAt: 0, maxResults: 50 },
       });
       expect(mockedMakeJiraRequest).toHaveBeenNthCalledWith(3, {
         method: 'POST',
@@ -795,7 +823,7 @@ describe('api-helpers', () => {
     it('should create subtask with all optional fields', async () => {
       mockedMakeJiraRequest
         .mockResolvedValueOnce(mockJiraIssue)
-        .mockResolvedValueOnce([mockJiraSubtaskIssueType])
+        .mockResolvedValueOnce({ total: 1, issueTypes: [mockJiraSubtaskIssueType] })
         .mockResolvedValueOnce(mockJiraCreateIssueResponse)
         .mockResolvedValueOnce(mockJiraIssue);
 
@@ -829,7 +857,7 @@ describe('api-helpers', () => {
     it('should throw error when no subtask issue type found', async () => {
       mockedMakeJiraRequest
         .mockResolvedValueOnce(mockJiraIssue)
-        .mockResolvedValueOnce([mockJiraIssueType]); // no subtask type
+        .mockResolvedValueOnce({ total: 1, issueTypes: [mockJiraIssueType] }); // no subtask type
 
       const subtaskData = { summary: 'Test subtask' };
 
@@ -841,7 +869,7 @@ describe('api-helpers', () => {
     it('should handle empty arrays for labels and components', async () => {
       mockedMakeJiraRequest
         .mockResolvedValueOnce(mockJiraIssue)
-        .mockResolvedValueOnce([mockJiraSubtaskIssueType])
+        .mockResolvedValueOnce({ total: 1, issueTypes: [mockJiraSubtaskIssueType] })
         .mockResolvedValueOnce(mockJiraCreateIssueResponse)
         .mockResolvedValueOnce(mockJiraIssue);
 

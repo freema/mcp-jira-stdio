@@ -248,6 +248,7 @@ describe('formatters', () => {
       const result = formatErrorResponse('Test error message');
 
       expect(result).toEqual({
+        isError: true,
         content: [
           {
             type: 'text',
@@ -262,6 +263,7 @@ describe('formatters', () => {
       const result = formatErrorResponse(error);
 
       expect(result).toEqual({
+        isError: true,
         content: [
           {
             type: 'text',
@@ -282,6 +284,7 @@ describe('formatters', () => {
       const result = formatErrorResponse(jiraError);
 
       expect(result).toEqual({
+        isError: true,
         content: [
           {
             type: 'text',
@@ -305,6 +308,7 @@ describe('formatters', () => {
       const result = formatErrorResponse(jiraError);
 
       expect(result).toEqual({
+        isError: true,
         content: [
           {
             type: 'text',
@@ -318,6 +322,7 @@ describe('formatters', () => {
       const result = formatErrorResponse({ unknownProperty: 'value' });
 
       expect(result).toEqual({
+        isError: true,
         content: [
           {
             type: 'text',

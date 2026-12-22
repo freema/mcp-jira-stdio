@@ -37,4 +37,6 @@ export interface RetryConfig {
   maxRetries: number;
   retryDelay: number;
   retryCondition?: (error: any) => boolean;
+  // The request changes nothing in Jira even though it is not a GET (a JQL search).
+  readOnly?: boolean;
 }

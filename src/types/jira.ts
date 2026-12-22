@@ -138,7 +138,7 @@ export interface JiraSearchResult {
   expand: string;
   startAt: number; // Still returned for backward compatibility
   maxResults: number;
-  total: number;
+  total?: number; // Not returned by the enhanced search (/search/jql)
   issues: JiraIssue[];
   nextPageToken?: string; // Token for pagination in new API
   isLast?: boolean; // Indicates if this is the last page
@@ -148,7 +148,7 @@ export interface JiraComment {
   id: string;
   self: string;
   author: JiraUser;
-  body: string;
+  body: string | Record<string, any>; // API v3 returns an ADF document
   created: string;
   updated: string;
   visibility?: {

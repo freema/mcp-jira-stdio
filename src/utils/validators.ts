@@ -29,11 +29,10 @@ export function isValidJQL(jql: string): boolean {
 }
 
 export function sanitizeJQL(jql: string): string {
-  // Remove potentially dangerous characters and normalize whitespace
-  return jql
-    .replace(/[<>"'`]/g, '') // Remove potentially dangerous chars
-    .replace(/\s+/g, ' ') // Normalize whitespace
-    .trim();
+  // Only trim. Quotes and comparison operators are JQL syntax: removing them turns
+  // `created >= -7d` into `created = -7d` and breaks `status = "In Progress"`. The
+  // query goes to Jira as a JSON value, so there is nothing to escape here.
+  return jql.trim();
 }
 
 export function validatePagination(startAt: number, maxResults: number): void {

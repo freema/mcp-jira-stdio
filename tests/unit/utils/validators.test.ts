@@ -111,16 +111,17 @@ describe('validators', () => {
   });
 
   describe('sanitizeJQL', () => {
-    it('should remove dangerous characters', () => {
-      expect(sanitizeJQL('project = "TEST<script>"')).toBe('project = TESTscript');
-      expect(sanitizeJQL('summary ~ "test\'s"')).toBe('summary ~ tests');
-      expect(sanitizeJQL('description ~ "test`back`"')).toBe('description ~ testback');
+    it('should keep quotes and comparison operators', () => {
+      expect(sanitizeJQL('status = "In Progress"')).toBe('status = "In Progress"');
+      expect(sanitizeJQL('created >= -7d AND priority < High')).toBe(
+        'created >= -7d AND priority < High'
+      );
+      expect(sanitizeJQL('summary ~ "test\'s"')).toBe('summary ~ "test\'s"');
     });
 
-    it('should normalize whitespace', () => {
-      expect(sanitizeJQL('project    =     "TEST"')).toBe('project = TEST');
+    it('should trim and leave inner whitespace alone', () => {
       expect(sanitizeJQL('  \t  query  \n  \r  ')).toBe('query');
-      expect(sanitizeJQL('multiple\n\nlines\tof\rtext')).toBe('multiple lines of text');
+      expect(sanitizeJQL('summary ~ "two  spaces"')).toBe('summary ~ "two  spaces"');
     });
 
     it('should handle empty and whitespace-only strings', () => {

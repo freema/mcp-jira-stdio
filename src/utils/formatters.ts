@@ -142,7 +142,26 @@ export function formatSearchResultsResponse(result: JiraSearchResult): McpToolRe
     })
     .join('\n\n');
 
-  const total = result.total ?? result.issues.length;
+  // The enhanced search (/search/jql) returns no total, only the page and a token.
+  if (typeof result.total !== 'number') {
+    let pageInfo = '';
+    if (result.nextPageToken && !result.isLast) {
+      pageInfo = `\n\n*More results available. Next page token: \`${result.nextPageToken}\`*`;
+    } else if (result.isLast) {
+      pageInfo = '\n\n*This is the last page of results*';
+    }
+
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `Showing ${result.issues.length} issue(s) on this page:\n\n${issuesList}${pageInfo}`,
+        },
+      ],
+    };
+  }
+
+  const total = result.total;
   const rangeStart = result.startAt + 1;
   const rangeEnd = Math.min(result.startAt + result.maxResults, total);
   const showRangeInline = total > result.maxResults || result.startAt > 0;
@@ -200,6 +219,7 @@ export function formatErrorResponse(error: any): McpToolResponse {
   }
 
   return {
+    isError: true,
     content: [
       {
         type: 'text',
@@ -348,7 +368,7 @@ export function formatCommentResponse(comment: JiraComment): McpToolResponse {
 **Created:** ${new Date(comment.created).toISOString()}${visibilityText}
 
 **Content:**
-${comment.body}`,
+${typeof comment.body === 'string' ? comment.body : adfToPlainText(comment.body)}`,
       },
     ],
   };
