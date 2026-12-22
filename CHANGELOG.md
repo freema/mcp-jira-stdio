@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.12.4] - 2026-12-22
+
+### Fixed
+
+- **JQL is sent to Jira unchanged.** `jira_search_issues` removed the characters `<`, `>`, `"`, `'` and `` ` `` from the query and collapsed whitespace. `created >= -7d` was sent as `created = -7d` and returned the wrong issues without an error; `status = "In Progress"` was sent without quotes and Jira answered 400. The query is now only trimmed.
+- **Search results show the issues again.** `/search/jql` returns issue ids only unless `fields` is sent, so `jira_search_issues` and `jira_get_my_issues` printed `**undefined** - No summary | Status: Unknown`. Without `fields` the server now asks for `summary`, `status`, `assignee`, `priority`, `issuetype` and `updated`. A `fields` value from the caller is used as given.
+- **The result count is no longer presented as a total.** `/search/jql` returns no total; the text said "Found N issue(s)" with the size of the page. It now says "Showing N issue(s) on this page" and gives the next page token when there are more.
+- **`jira_create_subtask` and `jira_get_issue_types` with `projectKey` work.** They called `GET /project/{key}/issuetype`, which does not exist (404). The issue types now come from `GET /issue/createmeta/{projectIdOrKey}/issuetypes`, all pages.
+- **`jira_add_comment` shows the comment text** in its result in place of `[object Object]`.
+- **Failed requests are not repeated when that cannot help or can do harm.**
+  - 401, 403 and 404 were retried three times, about 8 seconds, before the error came back. They are no longer retried.
+  - A write (create, update, comment, link, transition, delete) answered with a server error or a timeout was sent up to four times, which could create duplicate comments or issues. Writes are now sent once. Reads, the JQL search included, are still retried.
+  - On 429 the server waits as long as the `Retry-After` header says, then retries; this is safe for writes too, since Jira refused the request.
+  - An attachment upload is sent once. The retry re-sent a body that had already been read and hung for over a minute.
+
+### Changed
+
+- **Error results set `isError: true`**, as the MCP specification asks, so the client can tell a failed tool call from a successful one. The text is unchanged.
+- `jira_get_priorities` uses `GET /priority/search`; `GET /priority` is deprecated.
+- Tests: a suite that runs the tool handlers against a local HTTP server (`tests/integration/http.test.ts`) covers the cases above. The coverage threshold in `vitest.config.ts` was misspelled (`threshold`) and never applied; it is now `thresholds`, set to the current coverage.
+
 ## [1.12.3] - 2026-11-24
 
 ### Security
