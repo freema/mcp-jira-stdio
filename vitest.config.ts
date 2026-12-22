@@ -17,13 +17,13 @@ export default defineConfig({
         '**/*.test.ts',
         '**/*.spec.ts',
       ],
-      threshold: {
-        global: {
-          branches: 80,
-          functions: 80,
-          lines: 80,
-          statements: 80,
-        },
+      // Set to the coverage measured at 1.12.4, so it can only go up. The key used to
+      // be misspelled `threshold`, which vitest ignored.
+      thresholds: {
+        branches: 69,
+        functions: 74,
+        lines: 79,
+        statements: 78,
       },
     },
   },
